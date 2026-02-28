@@ -1,0 +1,657 @@
+
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Английский Хоккей 3D: Артикли</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a202c; /* Фолбэк цвет */
+            touch-action: none;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        
+        /* Анимации UI */
+        @keyframes popOut {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-animation {
+            animation: popOut 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes shieldBump {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .shield-bump {
+            animation: shieldBump 0.3s ease-out;
+        }
+
+        /* Загрузочный экран для изображений */
+        #loader {
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Игровой холст -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI Поверх игры -->
+    <div class="ui-layer p-4 md:p-6">
+        
+        <!-- Верхняя панель: Щиты и кнопка -->
+        <div class="flex justify-between items-start w-full relative z-10">
+            <!-- Левый щит: Верные ответы -->
+            <div id="shieldCorrectContainer" class="bg-gradient-to-b from-green-500 to-green-700 text-white rounded-b-3xl w-20 md:w-24 h-24 md:h-28 shadow-2xl flex flex-col items-center justify-center border-4 border-t-0 border-green-800 transform transition-transform interactive">
+                <span class="text-[10px] md:text-xs uppercase font-bold opacity-80 mb-1">Correct</span>
+                <span class="text-3xl md:text-4xl font-black drop-shadow-md leading-none" id="scoreCorrect">0</span>
+            </div>
+
+            <!-- Правый щит: Ошибки -->
+            <div id="shieldIncorrectContainer" class="bg-gradient-to-b from-red-500 to-red-700 text-white rounded-b-3xl w-20 md:w-24 h-24 md:h-28 shadow-2xl flex flex-col items-center justify-center border-4 border-t-0 border-red-800 transform transition-transform interactive">
+                <span class="text-[10px] md:text-xs uppercase font-bold opacity-80 mb-1">Wrong</span>
+                <span class="text-3xl md:text-4xl font-black drop-shadow-md leading-none" id="scoreIncorrect">0</span>
+            </div>
+        </div>
+
+        <!-- Кнопка рестарта (Левый нижний угол) -->
+        <button id="btnRestart" class="absolute bottom-6 left-6 md:bottom-10 md:left-10 bg-blue-600/90 hover:bg-blue-500 text-white rounded-full p-4 shadow-xl interactive transition-transform active:scale-95 backdrop-blur-sm z-50">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+
+        <!-- Контейнер для фидбека (Отлично / Мимо) -->
+        <div class="absolute top-[18%] md:top-[20%] left-0 w-full flex justify-center pointer-events-none z-20">
+            <div id="feedbackMessage" class="text-3xl md:text-5xl font-black opacity-0 transition-opacity duration-300 drop-shadow-2xl text-center" style="text-shadow: 0 4px 6px rgba(0,0,0,0.5);">
+                Great!
+            </div>
+        </div>
+
+        <!-- Контейнер для слова (Расположен на центральном щите-табло) -->
+        <div class="absolute top-[3%] md:top-[5%] left-0 w-full flex justify-center pointer-events-none z-20">
+            <div id="wordContainer" class="bg-gray-900/90 border-2 border-blue-500/50 px-10 py-3 rounded-xl shadow-2xl text-center transform transition-all">
+                <h1 id="currentWord" class="text-4xl md:text-5xl font-sans font-black text-white tracking-widest lowercase drop-shadow-md">word</h1>
+            </div>
+        </div>
+    </div>
+
+    <!-- Стартовый экран (Загрузка и Правила) -->
+    <div id="startScreen" class="absolute inset-0 bg-slate-900/95 backdrop-blur-md z-50 flex flex-col items-center justify-center interactive transition-opacity duration-300">
+        <!-- Loader / Правила -->
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center border-b-8 border-blue-500">
+            <div id="loader" class="mb-6">
+                <div class="inline-block animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mb-4"></div>
+                <p class="text-gray-500 font-medium">Заливаем лед...</p>
+            </div>
+
+            <div id="rulesContainer" class="hidden">
+                <div class="w-20 h-20 mx-auto bg-blue-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                    <span class="text-4xl">🏒</span>
+                </div>
+                <h2 class="text-3xl font-black text-gray-800 mb-2">Grammar Hockey</h2>
+                <p class="text-gray-600 mb-6 leading-relaxed">Shoot the puck into the right net.<br>Use <b class="text-blue-600">A</b> or <b class="text-purple-600">AN</b> for singular, and the central zone <b class="text-gray-800">( — )</b> for plural.</p>
+                <button id="btnStart" class="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white font-black py-4 rounded-xl text-xl shadow-lg transition-transform active:scale-95 uppercase tracking-wide">
+                    Start
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Финальный экран (Game Over) -->
+    <div id="endScreen" style="display: none;" class="absolute inset-0 bg-slate-900/95 backdrop-blur-md z-50 flex-col items-center justify-center interactive transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center border-b-8 border-green-500">
+            <div class="w-20 h-20 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                <span class="text-4xl">🏆</span>
+            </div>
+            <h2 class="text-4xl font-black text-gray-800 mb-2">Game Over!</h2>
+            <p class="text-xl text-gray-600 mb-8">Correct answers: <span id="finalScore" class="font-black text-green-600 text-4xl block mt-2">0 / 25</span></p>
+            <button id="btnPlayAgain" class="w-full bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-black py-4 rounded-xl text-xl shadow-lg transition-transform active:scale-95 uppercase tracking-wide">
+                Play Again
+            </button>
+        </div>
+    </div>
+
+<script>
+/**
+ * Грамматический Хоккей 3D - Логика игры
+ */
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// UI Элементы
+const scoreCorrectDisplay = document.getElementById('scoreCorrect');
+const scoreIncorrectDisplay = document.getElementById('scoreIncorrect');
+const shieldCorrect = document.getElementById('shieldCorrectContainer');
+const shieldIncorrect = document.getElementById('shieldIncorrectContainer');
+const currentWordDisplay = document.getElementById('currentWord');
+const feedbackMessage = document.getElementById('feedbackMessage');
+const wordContainer = document.getElementById('wordContainer');
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+const btnStart = document.getElementById('btnStart');
+const btnRestart = document.getElementById('btnRestart');
+const btnPlayAgain = document.getElementById('btnPlayAgain');
+const loader = document.getElementById('loader');
+const rulesContainer = document.getElementById('rulesContainer');
+const finalScoreDisplay = document.getElementById('finalScore');
+
+// Загрузка изображений
+const images = {
+    bg: new Image(),
+    stick: new Image()
+};
+let imagesLoaded = 0;
+
+function imageLoaded() {
+    imagesLoaded++;
+    if (imagesLoaded === 2) {
+        // Все картинки загружены, показываем кнопку старта
+        loader.classList.add('hidden');
+        rulesContainer.classList.remove('hidden');
+    }
+}
+
+images.bg.onload = imageLoaded;
+images.stick.onload = imageLoaded;
+
+// Обработка ошибок загрузки
+images.bg.onerror = imageLoaded; 
+images.stick.onerror = imageLoaded;
+
+images.bg.src = 'https://i.postimg.cc/NfhnKPvW/clean-image-(38).png';
+images.stick.src = 'https://i.postimg.cc/Vv2z39J3/Gemini_Generated_Image_gjxu1kgjxu1kgjxu.png';
+
+
+// База слов для тренировки (Ровно 25 слов уровня A1)
+const vocabulary = [
+    { word: 'cat', answer: 'a' }, { word: 'dog', answer: 'a' },
+    { word: 'car', answer: 'a' }, { word: 'house', answer: 'a' },
+    { word: 'book', answer: 'a' }, { word: 'tree', answer: 'a' },
+    { word: 'table', answer: 'a' }, { word: 'chair', answer: 'a' },
+    { word: 'boy', answer: 'a' }, { word: 'girl', answer: 'a' },
+    
+    { word: 'apple', answer: 'an' }, { word: 'orange', answer: 'an' },
+    { word: 'egg', answer: 'an' }, { word: 'umbrella', answer: 'an' },
+    { word: 'elephant', answer: 'an' }, { word: 'ice cream', answer: 'an' },
+    { word: 'owl', answer: 'an' }, { word: 'animal', answer: 'an' },
+
+    { word: 'cats', answer: 'none' }, { word: 'dogs', answer: 'none' },
+    { word: 'apples', answer: 'none' }, { word: 'cars', answer: 'none' },
+    { word: 'trees', answer: 'none' }, { word: 'books', answer: 'none' },
+    { word: 'eggs', answer: 'none' }
+];
+
+// Состояние игры
+let state = {
+    isRunning: false,
+    scoreCorrect: 0,
+    scoreIncorrect: 0,
+    width: 0,
+    height: 0,
+    wordQueue: [], // Очередь слов для текущего раунда
+    currentWord: null,
+    hoverZone: null,
+    stickSwing: 0, // от 0 до 1
+    
+    // Параметры шайбы (3D перспектива)
+    puck: {
+        x: 0, y: 0, 
+        startX: 0, startY: 0,
+        baseRadius: 25,
+        mode: 'idle', // 'idle', 'shooting', 'returning', 'scored'
+        targetX: 0, targetY: 0,
+        targetZone: null,
+        progress: 0 // от 0 (старт) до 1 (цель)
+    },
+
+    // Зоны ворот (Навесные мишени)
+    goal: {
+        x: 0, y: 0, height: 80, width: 0,
+        zones: [] 
+    }
+};
+
+// Инициализация
+function init() {
+    resize();
+    window.addEventListener('resize', resize);
+    
+    // События клика и наведения
+    canvas.addEventListener('mousedown', handlePointerDown);
+    canvas.addEventListener('mousemove', handlePointerMove);
+    canvas.addEventListener('touchstart', handlePointerDown, {passive: false});
+
+    // Кнопки UI
+    btnStart.addEventListener('click', startGame);
+    btnRestart.addEventListener('click', resetGame);
+    btnPlayAgain.addEventListener('click', () => {
+        endScreen.style.display = 'none';
+        startGame();
+    });
+
+    requestAnimationFrame(gameLoop);
+}
+
+// Изменение размера окна
+function resize() {
+    state.width = window.innerWidth;
+    state.height = window.innerHeight;
+    canvas.width = state.width;
+    canvas.height = state.height;
+
+    // Пересчет зон ворот (Располагаем их там, где визуально находятся ворота на фоне)
+    state.goal.width = Math.min(state.width * 0.55, 480);
+    // Делаем кнопки чуть меньше, чтобы они помещались в новые ворота
+    state.goal.height = Math.max(state.height * 0.18, 100); 
+    state.goal.x = (state.width - state.goal.width) / 2;
+    state.goal.y = state.height * 0.46; // Подняли зоны ворот чуть выше
+    
+    const gap = 10; // Отступ между вертикальными кнопками
+    const zoneW = (state.goal.width - gap * 2) / 3;
+
+    state.goal.zones = [
+        { id: 'a', label: 'a', x: state.goal.x, w: zoneW, color: 'rgba(14, 165, 233, 0.15)', activeColor: 'rgba(14, 165, 233, 0.4)', neon: '#38bdf8' },
+        { id: 'none', label: '—', x: state.goal.x + zoneW + gap, w: zoneW, color: 'rgba(255, 255, 255, 0.05)', activeColor: 'rgba(255, 255, 255, 0.2)', neon: '#cbd5e1' },
+        { id: 'an', label: 'an', x: state.goal.x + (zoneW + gap) * 2, w: zoneW, color: 'rgba(244, 63, 94, 0.15)', activeColor: 'rgba(244, 63, 94, 0.4)', neon: '#fb7185' }
+    ];
+
+    if (!state.isRunning || state.puck.mode === 'idle') {
+        resetPuck();
+    }
+}
+
+function startGame() {
+    startScreen.style.opacity = '0';
+    setTimeout(() => {
+        startScreen.style.display = 'none';
+    }, 300);
+    resetGame();
+    state.isRunning = true;
+}
+
+function resetGame() {
+    state.scoreCorrect = 0;
+    state.scoreIncorrect = 0;
+    
+    // Перемешиваем список слов для новой игры
+    state.wordQueue = [...vocabulary].sort(() => Math.random() - 0.5);
+    
+    updateScoreUI();
+    pickNextWord();
+    resetPuck();
+}
+
+function resetPuck() {
+    // Шайба стартует снизу по центру
+    state.puck.x = state.width / 2;
+    state.puck.y = state.height - 80;
+    state.puck.startX = state.puck.x;
+    state.puck.startY = state.puck.y;
+    state.puck.mode = 'idle';
+    state.puck.progress = 0;
+    state.stickSwing = 0;
+}
+
+function pickNextWord() {
+    // Если слова закончились — завершаем игру
+    if (state.wordQueue.length === 0) {
+        endGame();
+        return;
+    }
+    
+    state.currentWord = state.wordQueue.pop();
+    currentWordDisplay.innerText = state.currentWord.word;
+    
+    wordContainer.classList.remove('pop-animation');
+    void wordContainer.offsetWidth; 
+    wordContainer.classList.add('pop-animation');
+}
+
+function endGame() {
+    state.isRunning = false;
+    finalScoreDisplay.innerText = `${state.scoreCorrect} / ${vocabulary.length}`;
+    endScreen.style.display = 'flex';
+}
+
+// --- Обработка ввода (Клик по зоне) ---
+function getPointerPos(e) {
+    if (e.touches) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+    return { x: e.clientX, y: e.clientY };
+}
+
+function handlePointerMove(e) {
+    if (!state.isRunning) return;
+    const pos = getPointerPos(e);
+    state.hoverZone = null;
+    
+    // Подсветка зоны (мишени)
+    if (state.puck.mode === 'idle') {
+        for (let zone of state.goal.zones) {
+            // Проверяем попадание в прямоугольник зоны
+            if (pos.x >= zone.x && pos.x <= zone.x + zone.w && 
+                pos.y >= state.goal.y && pos.y <= state.goal.y + state.goal.height) {
+                state.hoverZone = zone.id;
+                canvas.style.cursor = 'crosshair';
+                return;
+            }
+        }
+    }
+    canvas.style.cursor = 'default';
+}
+
+function handlePointerDown(e) {
+    if (!state.isRunning || state.puck.mode !== 'idle') return;
+    const pos = getPointerPos(e);
+    
+    for (let zone of state.goal.zones) {
+        // Упрощенный хитбокс для мобильных: ловим касания по всей вертикали колонки
+        if (pos.x >= zone.x && pos.x <= zone.x + zone.w && pos.y < state.height * 0.75) {
+            shootPuck(zone);
+            return;
+        }
+    }
+}
+
+function shootPuck(zone) {
+    state.puck.targetX = zone.x + zone.w / 2;
+    // Целимся ровно в нижнюю кромку зоны
+    state.puck.targetY = state.goal.y + state.goal.height; 
+    state.puck.targetZone = zone;
+    state.puck.mode = 'shooting';
+    state.puck.progress = 0;
+    state.stickSwing = 1.0; // Максимальный замах
+}
+
+// --- Игровой Цикл ---
+function update() {
+    if (!state.isRunning) return;
+
+    const p = state.puck;
+
+    // Возврат клюшки после удара
+    if (state.stickSwing > 0) {
+        state.stickSwing -= 0.08;
+        if (state.stickSwing < 0) state.stickSwing = 0;
+    }
+
+    // Физика полета шайбы
+    if (p.mode === 'shooting' || p.mode === 'returning') {
+        
+        // Изменение прогресса
+        if (p.mode === 'shooting') {
+            p.progress += 0.04; // Скорость полета вперед
+            if (p.progress >= 1) {
+                p.progress = 1;
+                checkAnswer();
+            }
+        } else {
+            p.progress -= 0.05; // Скорость возврата (быстрее)
+            if (p.progress <= 0) {
+                p.progress = 0;
+                p.mode = 'idle'; // Шайба вернулась
+            }
+        }
+
+        // Вычисление позиции с учетом дуги (параболы)
+        p.x = p.startX + (p.targetX - p.startX) * p.progress;
+        
+        const basePosY = p.startY + (p.targetY - p.startY) * p.progress;
+        // Дуга полета (подпрыгивает)
+        const arcHeight = 80; 
+        const arcOffset = Math.sin(p.progress * Math.PI) * arcHeight;
+        
+        p.y = basePosY - arcOffset;
+    }
+}
+
+function checkAnswer() {
+    const isCorrect = (state.puck.targetZone.id === state.currentWord.answer);
+
+    if (isCorrect) {
+        state.puck.mode = 'scored';
+        state.scoreCorrect += 1;
+        updateScoreUI();
+        triggerShieldAnimation(shieldCorrect);
+        // Английский фидбек при правильном ответе
+        showFeedback('Great!', 'text-green-400');
+    } else {
+        // Ошибка: шайба отскакивает обратно
+        state.puck.mode = 'returning';
+        state.scoreIncorrect += 1;
+        updateScoreUI();
+        triggerShieldAnimation(shieldIncorrect);
+        // Английский фидбек при промахе
+        showFeedback('Try again', 'text-red-400');
+    }
+
+    // Пауза перед выдачей следующего слова или концом игры
+    setTimeout(() => {
+        resetPuck();
+        pickNextWord();
+    }, 1200);
+}
+
+function updateScoreUI() {
+    scoreCorrectDisplay.innerText = state.scoreCorrect;
+    scoreIncorrectDisplay.innerText = state.scoreIncorrect;
+}
+
+function triggerShieldAnimation(element) {
+    element.classList.remove('shield-bump');
+    void element.offsetWidth; // Триггер рефлоу
+    element.classList.add('shield-bump');
+}
+
+function showFeedback(text, colorClass) {
+    feedbackMessage.innerText = text;
+    feedbackMessage.className = `text-3xl md:text-5xl font-black drop-shadow-2xl pop-animation text-center z-10 ${colorClass}`;
+    feedbackMessage.style.textShadow = "0px 4px 10px rgba(0,0,0,0.8)";
+    feedbackMessage.style.opacity = 1;
+    
+    // Сообщение автоматически исчезает
+    setTimeout(() => {
+        feedbackMessage.style.opacity = 0;
+    }, 1200);
+}
+
+// --- Отрисовка ---
+function draw() {
+    drawBackground();
+    drawGoalZones();
+    drawPuck();
+    drawStick();
+}
+
+function drawBackground() {
+    if (images.bg.complete && images.bg.naturalWidth > 0) {
+        // Отрисовка фона с сохранением пропорций (object-fit: cover)
+        const canvasRatio = canvas.width / canvas.height;
+        const imgRatio = images.bg.width / images.bg.height;
+        let drawWidth, drawHeight, offsetX = 0, offsetY = 0;
+
+        if (canvasRatio > imgRatio) {
+            drawWidth = canvas.width;
+            drawHeight = canvas.width / imgRatio;
+            offsetY = (canvas.height - drawHeight) / 2;
+        } else {
+            drawHeight = canvas.height;
+            drawWidth = canvas.height * imgRatio;
+            offsetX = (canvas.width - drawWidth) / 2;
+        }
+        ctx.drawImage(images.bg, offsetX, offsetY, drawWidth, drawHeight);
+        
+        // Легкое затемнение для контрастности UI
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+        ctx.fillStyle = '#1e293b'; // Запасной фон
+        ctx.fillRect(0, 0, state.width, state.height);
+    }
+}
+
+function drawGoalZones() {
+    const g = state.goal;
+    
+    g.zones.forEach((zone) => {
+        ctx.save();
+        
+        const isHovered = (state.hoverZone === zone.id);
+        const padding = 6; // Внутренний отступ
+        
+        // 1. Стеклянный полупрозрачный фон (имитация стекла)
+        ctx.fillStyle = isHovered ? zone.activeColor : zone.color;
+        ctx.beginPath();
+        ctx.roundRect(zone.x + padding, g.y, zone.w - padding * 2, g.height, 8);
+        ctx.fill();
+        
+        // 2. Неоновое свечение и рамка
+        ctx.shadowColor = zone.neon;
+        ctx.shadowBlur = isHovered ? 20 : 10;
+        ctx.lineWidth = isHovered ? 4 : 2;
+        ctx.strokeStyle = zone.neon;
+        ctx.stroke();
+
+        // Сбрасываем свечение для блика
+        ctx.shadowBlur = 0;
+
+        // 3. Внутренний блик (эффект льда/стекла сверху)
+        ctx.beginPath();
+        ctx.roundRect(zone.x + padding + 2, g.y + 2, zone.w - padding * 2 - 4, g.height * 0.4, 6);
+        const gradient = ctx.createLinearGradient(0, g.y, 0, g.y + g.height * 0.4);
+        gradient.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+        gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = gradient;
+        ctx.fill();
+
+        // 4. Текст мишени (с неоновым свечением под цвет рамки)
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = zone.neon;
+        ctx.shadowBlur = 15;
+        ctx.font = `900 ${Math.min(zone.w * 0.4, 45)}px 'Segoe UI', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(zone.label, zone.x + zone.w / 2, g.y + g.height / 2);
+        
+        ctx.restore();
+    });
+}
+
+function drawPuck() {
+    const p = state.puck;
+    
+    // 3D Перспектива: масштабируем шайбу, но не уменьшаем её слишком сильно при попадании
+    const scale = 1.0 - (p.progress * 0.35);
+    const r = p.baseRadius * scale;
+
+    ctx.save();
+    
+    // Тень шайбы
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    // Тень эллипсом для перспективы, смещена вниз
+    ctx.ellipse(p.x, p.y + r*0.4, r, r*0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Сама шайба (цилиндр)
+    
+    // Нижняя кромка (толщина)
+    ctx.fillStyle = '#111827'; 
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + r*0.15, r, r*0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Верхняя крышка
+    ctx.fillStyle = '#374151'; 
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r*0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Блик на крышке
+    ctx.fillStyle = '#6b7280';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - r*0.1, r*0.6, r*0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawStick() {
+    if (!images.stick.complete || images.stick.naturalWidth === 0) return;
+    
+    ctx.save();
+    
+    // Сдвигаем точку вращения клюшки (справа снизу)
+    const pivotX = state.width * 0.82; 
+    const pivotY = state.height - 10;  
+    
+    // Анимация удара: теперь клюшка двигается низом по льду (смещение)
+    let offsetX = 0;
+    let angle = -0.4; // Базовый угол
+    
+    if (state.stickSwing > 0) {
+        // Синус от 0 до PI дает плавный бросок вперед и возврат
+        const swingProgress = Math.sin(state.stickSwing * Math.PI);
+        
+        // Смещаем клюшку влево (по льду, вдоль шайбы) и делаем лишь минимальный поворот
+        offsetX = -swingProgress * (state.width * 0.15); // Сдвиг влево
+        angle -= swingProgress * 0.1; // Совсем небольшой наклон крюка
+    }
+    
+    ctx.translate(pivotX + offsetX, pivotY);
+    ctx.rotate(angle);
+    
+    // Оптимизируем размер клюшки
+    const stickW = Math.min(state.width * 0.65, 400); 
+    const stickH = stickW * (images.stick.height / images.stick.width);
+    
+    // Отрисовываем клюшку
+    ctx.drawImage(images.stick, -stickW * 0.8, -stickH * 0.8, stickW, stickH);
+    
+    ctx.restore();
+}
+
+// Главный цикл
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// Запуск приложения
+init();
+
+</script>
+</body>
+</html>
