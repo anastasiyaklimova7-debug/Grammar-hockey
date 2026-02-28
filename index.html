@@ -98,9 +98,9 @@
         </button>
 
         <!-- Контейнер для фидбека (Отлично / Мимо) -->
+        <!-- Текст теперь изначально скрыт (opacity-0 scale-50) и пуст -->
         <div class="absolute top-[18%] md:top-[20%] left-0 w-full flex justify-center pointer-events-none z-20">
-            <div id="feedbackMessage" class="text-3xl md:text-5xl font-black opacity-0 transition-opacity duration-300 drop-shadow-2xl text-center" style="text-shadow: 0 4px 6px rgba(0,0,0,0.5);">
-                Great!
+            <div id="feedbackMessage" class="text-3xl md:text-5xl font-black opacity-0 scale-50 transition-all duration-300 drop-shadow-2xl text-center" style="text-shadow: 0 4px 6px rgba(0,0,0,0.5);">
             </div>
         </div>
 
@@ -244,6 +244,62 @@ let state = {
         zones: [] 
     }
 };
+
+// --- Звуковой эффект удара (Web Audio API) ---
+let audioCtx;
+function playHitSound() {
+    // Инициализация при первом взаимодействии пользователя
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+
+    // Слой 1: Шумовой импульс (имитация треска льда и плотного удара дерева)
+    const bufferSize = audioCtx.sampleRate * 0.05; // 50мс шума
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1; // генерация белого шума
+    }
+
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+
+    // Фильтруем шум, чтобы получить характерный резкий "щелчок"
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1500; // Акцент на высоких частотах
+    filter.Q.value = 1;
+
+    const noiseGain = audioCtx.createGain();
+    // Снизили громкость шума с 1.5 до 0.5
+    noiseGain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(audioCtx.destination);
+    noise.start(audioCtx.currentTime);
+
+    // Слой 2: Тон самого удара (короткий и глухой "стук" резины)
+    const osc = audioCtx.createOscillator();
+    const oscGain = audioCtx.createGain();
+    osc.connect(oscGain);
+    oscGain.connect(audioCtx.destination);
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.06);
+
+    // Снизили громкость тона с 1.0 до 0.35
+    oscGain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+    oscGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.06);
+
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.06);
+}
 
 // Инициализация
 function init() {
@@ -389,6 +445,7 @@ function handlePointerDown(e) {
 }
 
 function shootPuck(zone) {
+    playHitSound(); // Воспроизводим звук удара
     state.puck.targetX = zone.x + zone.w / 2;
     // Целимся ровно в нижнюю кромку зоны
     state.puck.targetY = state.goal.y + state.goal.height; 
@@ -483,13 +540,14 @@ function triggerShieldAnimation(element) {
 
 function showFeedback(text, colorClass) {
     feedbackMessage.innerText = text;
-    feedbackMessage.className = `text-3xl md:text-5xl font-black drop-shadow-2xl pop-animation text-center z-10 ${colorClass}`;
-    feedbackMessage.style.textShadow = "0px 4px 10px rgba(0,0,0,0.8)";
-    feedbackMessage.style.opacity = 1;
+    // Очищаем классы и задаем новые с нужной анимацией появления (scale-110, opacity-100)
+    feedbackMessage.className = `text-3xl md:text-5xl font-black transition-all duration-300 drop-shadow-2xl text-center z-10 scale-110 opacity-100 ${colorClass}`;
     
     // Сообщение автоматически исчезает
     setTimeout(() => {
-        feedbackMessage.style.opacity = 0;
+        // Возвращаем в начальное скрытое состояние
+        feedbackMessage.classList.remove('scale-110', 'opacity-100');
+        feedbackMessage.classList.add('scale-50', 'opacity-0');
     }, 1200);
 }
 
