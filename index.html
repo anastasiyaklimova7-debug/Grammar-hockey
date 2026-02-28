@@ -74,7 +74,8 @@
     <canvas id="gameCanvas"></canvas>
 
     <!-- UI Поверх игры -->
-    <div class="ui-layer p-4 md:p-6">
+    <!-- Уменьшили padding для поднятия элементов вверх -->
+    <div class="ui-layer p-1 md:p-3">
         
         <!-- Верхняя панель: Щиты и кнопка -->
         <div class="flex justify-between items-start w-full relative z-10">
@@ -103,8 +104,8 @@
             </div>
         </div>
 
-        <!-- Контейнер для слова (Расположен на центральном щите-табло) -->
-        <div class="absolute top-[3%] md:top-[5%] left-0 w-full flex justify-center pointer-events-none z-20">
+        <!-- Контейнер для слова (Расположен на центральном щите-табло - поднято выше) -->
+        <div class="absolute top-[1%] md:top-[2%] left-0 w-full flex justify-center pointer-events-none z-20">
             <div id="wordContainer" class="bg-gray-900/90 border-2 border-blue-500/50 px-10 py-3 rounded-xl shadow-2xl text-center transform transition-all">
                 <h1 id="currentWord" class="text-4xl md:text-5xl font-sans font-black text-white tracking-widest lowercase drop-shadow-md">word</h1>
             </div>
@@ -272,14 +273,14 @@ function resize() {
     canvas.width = state.width;
     canvas.height = state.height;
 
-    // Пересчет зон ворот (Располагаем их там, где визуально находятся ворота на фоне)
-    state.goal.width = Math.min(state.width * 0.55, 480);
-    // Делаем кнопки чуть меньше, чтобы они помещались в новые ворота
-    state.goal.height = Math.max(state.height * 0.18, 100); 
+    // Пересчет зон ворот (Располагаем их строго внутри нарисованных ворот на фоне)
+    // Уменьшаем ширину и высоту, смещаем ниже, чтобы они четко вписывались в штанги
+    state.goal.width = Math.min(state.width * 0.48, 420);
+    state.goal.height = Math.max(state.height * 0.14, 85); 
     state.goal.x = (state.width - state.goal.width) / 2;
-    state.goal.y = state.height * 0.46; // Подняли зоны ворот чуть выше
+    state.goal.y = state.height * 0.52; // Опущено ниже для совпадения с воротами
     
-    const gap = 10; // Отступ между вертикальными кнопками
+    const gap = 8; // Отступ между вертикальными кнопками
     const zoneW = (state.goal.width - gap * 2) / 3;
 
     state.goal.zones = [
@@ -619,9 +620,9 @@ function drawStick() {
     ctx.save();
     
     // Сдвигаем точку вращения клюшки обратно вправо-вниз,
-    // но располагаем её чуть выше, ближе к шайбе
-    const pivotX = state.width * 0.78; 
-    const pivotY = state.height - 40;  
+    // но опускаем её пониже
+    const pivotX = state.width * 0.85; 
+    const pivotY = state.height + 15;  
     
     // Анимация удара: клюшка скользит низом
     let offsetX = 0;
