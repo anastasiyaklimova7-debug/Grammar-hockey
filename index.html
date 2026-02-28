@@ -1,4 +1,4 @@
-
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -59,6 +59,13 @@
         #loader {
             transition: opacity 0.5s ease;
         }
+
+        /* Кастомный ледяной фон для панелей (Без блюра и осветления) */
+        .bg-ice-panel {
+            background-image: url('https://i.postimg.cc/CKppBXmQ/clean-image-(40).png');
+            background-size: cover;
+            background-position: center;
+        }
     </style>
 </head>
 <body>
@@ -105,21 +112,18 @@
     </div>
 
     <!-- Стартовый экран (Загрузка и Правила) -->
-    <div id="startScreen" class="absolute inset-0 bg-slate-900/95 backdrop-blur-md z-50 flex flex-col items-center justify-center interactive transition-opacity duration-300">
-        <!-- Loader / Правила -->
-        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center border-b-8 border-blue-500">
-            <div id="loader" class="mb-6">
-                <div class="inline-block animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mb-4"></div>
-                <p class="text-gray-500 font-medium">Заливаем лед...</p>
-            </div>
+    <div id="startScreen" class="absolute inset-0 bg-slate-900/80 z-50 flex flex-col items-center justify-center interactive transition-opacity duration-300">
+        <!-- Loader -->
+        <div id="loader" class="bg-white/90 p-6 rounded-2xl shadow-xl text-center mb-6">
+            <div class="inline-block animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mb-4"></div>
+            <p class="text-gray-800 font-bold">Заливаем лед...</p>
+        </div>
 
-            <div id="rulesContainer" class="hidden">
-                <div class="w-20 h-20 mx-auto bg-blue-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
-                    <span class="text-4xl">🏒</span>
-                </div>
-                <h2 class="text-3xl font-black text-gray-800 mb-2">Grammar Hockey</h2>
-                <p class="text-gray-600 mb-6 leading-relaxed">Shoot the puck into the right net.<br>Use <b class="text-blue-600">A</b> or <b class="text-purple-600">AN</b> for singular, and the central zone <b class="text-gray-800">( — )</b> for plural.</p>
-                <button id="btnStart" class="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white font-black py-4 rounded-xl text-xl shadow-lg transition-transform active:scale-95 uppercase tracking-wide">
+        <!-- Главная Панель -->
+        <div id="rulesContainer" class="hidden bg-ice-panel rounded-3xl w-[95%] max-w-4xl aspect-[4/3] md:aspect-[16/10] max-h-[85vh] shadow-[0_20px_50px_rgba(0,0,0,0.5)] border-4 border-blue-300/50 flex items-center justify-end p-6 pr-8 md:pr-20 lg:pr-32">
+            <div class="flex flex-col items-center text-center w-[60%] sm:w-[55%] md:w-[50%]">
+                <h2 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-blue-900 mb-6 tracking-tight leading-tight" style="text-shadow: 0px 0px 15px rgba(255,255,255,0.8), 2px 2px 4px rgba(255,255,255,1);">Grammar<br>Hockey</h2>
+                <button id="btnStart" class="w-40 sm:w-48 md:w-56 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white font-black py-3 sm:py-4 rounded-xl text-xl sm:text-2xl shadow-xl transition-transform active:scale-95 uppercase tracking-wide border-2 border-blue-300">
                     Start
                 </button>
             </div>
@@ -127,16 +131,15 @@
     </div>
 
     <!-- Финальный экран (Game Over) -->
-    <div id="endScreen" style="display: none;" class="absolute inset-0 bg-slate-900/95 backdrop-blur-md z-50 flex-col items-center justify-center interactive transition-opacity duration-300">
-        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 shadow-2xl text-center border-b-8 border-green-500">
-            <div class="w-20 h-20 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
-                <span class="text-4xl">🏆</span>
+    <div id="endScreen" style="display: none;" class="absolute inset-0 bg-slate-900/80 z-50 flex-col items-center justify-center interactive transition-opacity duration-300">
+        <div class="bg-ice-panel rounded-3xl w-[95%] max-w-4xl aspect-[4/3] md:aspect-[16/10] max-h-[85vh] shadow-[0_20px_50px_rgba(0,0,0,0.5)] border-4 border-green-400/50 flex items-center justify-end p-6 pr-8 md:pr-20 lg:pr-32">
+            <div class="flex flex-col items-center text-center w-[60%] sm:w-[55%] md:w-[50%]">
+                <h2 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-blue-900 mb-4 tracking-tight" style="text-shadow: 0px 0px 15px rgba(255,255,255,0.8), 2px 2px 4px rgba(255,255,255,1);">Game Over!</h2>
+                <p class="text-xl sm:text-2xl md:text-3xl text-blue-900 font-bold mb-8" style="text-shadow: 0px 0px 10px rgba(255,255,255,0.9);">Correct answers: <br><span id="finalScore" class="font-black text-green-700 text-4xl sm:text-5xl md:text-6xl block mt-2 drop-shadow-md">0 / 25</span></p>
+                <button id="btnPlayAgain" class="w-48 md:w-56 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-black py-3 sm:py-4 rounded-xl text-xl sm:text-2xl shadow-xl transition-transform active:scale-95 uppercase tracking-wide border-2 border-green-300">
+                    Play Again
+                </button>
             </div>
-            <h2 class="text-4xl font-black text-gray-800 mb-2">Game Over!</h2>
-            <p class="text-xl text-gray-600 mb-8">Correct answers: <span id="finalScore" class="font-black text-green-600 text-4xl block mt-2">0 / 25</span></p>
-            <button id="btnPlayAgain" class="w-full bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-black py-4 rounded-xl text-xl shadow-lg transition-transform active:scale-95 uppercase tracking-wide">
-                Play Again
-            </button>
         </div>
     </div>
 
@@ -446,6 +449,12 @@ function checkAnswer() {
         triggerShieldAnimation(shieldCorrect);
         // Английский фидбек при правильном ответе
         showFeedback('Great!', 'text-green-400');
+        
+        // Переходим к следующему слову ТОЛЬКО при правильном ответе
+        setTimeout(() => {
+            resetPuck();
+            pickNextWord();
+        }, 1200);
     } else {
         // Ошибка: шайба отскакивает обратно
         state.puck.mode = 'returning';
@@ -454,13 +463,10 @@ function checkAnswer() {
         triggerShieldAnimation(shieldIncorrect);
         // Английский фидбек при промахе
         showFeedback('Try again', 'text-red-400');
+        
+        // Слово не меняется. Мы просто ждем возвращения шайбы (это обрабатывается в update()),
+        // после чего игрок сможет ударить снова по тому же слову.
     }
-
-    // Пауза перед выдачей следующего слова или концом игры
-    setTimeout(() => {
-        resetPuck();
-        pickNextWord();
-    }, 1200);
 }
 
 function updateScoreUI() {
@@ -612,21 +618,22 @@ function drawStick() {
     
     ctx.save();
     
-    // Сдвигаем точку вращения клюшки (справа снизу)
-    const pivotX = state.width * 0.82; 
-    const pivotY = state.height - 10;  
+    // Сдвигаем точку вращения клюшки обратно вправо-вниз,
+    // но располагаем её чуть выше, ближе к шайбе
+    const pivotX = state.width * 0.78; 
+    const pivotY = state.height - 40;  
     
-    // Анимация удара: теперь клюшка двигается низом по льду (смещение)
+    // Анимация удара: клюшка скользит низом
     let offsetX = 0;
-    let angle = -0.4; // Базовый угол
+    let angle = -0.35; // Базовый угол
     
     if (state.stickSwing > 0) {
         // Синус от 0 до PI дает плавный бросок вперед и возврат
         const swingProgress = Math.sin(state.stickSwing * Math.PI);
         
-        // Смещаем клюшку влево (по льду, вдоль шайбы) и делаем лишь минимальный поворот
-        offsetX = -swingProgress * (state.width * 0.15); // Сдвиг влево
-        angle -= swingProgress * 0.1; // Совсем небольшой наклон крюка
+        // Смещаем клюшку влево по льду, совершая кистевой бросок
+        offsetX = -swingProgress * (state.width * 0.15);
+        angle -= swingProgress * 0.05; 
     }
     
     ctx.translate(pivotX + offsetX, pivotY);
@@ -637,7 +644,7 @@ function drawStick() {
     const stickH = stickW * (images.stick.height / images.stick.width);
     
     // Отрисовываем клюшку
-    ctx.drawImage(images.stick, -stickW * 0.8, -stickH * 0.8, stickW, stickH);
+    ctx.drawImage(images.stick, -stickW * 0.85, -stickH * 0.85, stickW, stickH);
     
     ctx.restore();
 }
